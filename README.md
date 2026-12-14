@@ -60,7 +60,8 @@ Listo: mantené Ctrl + Win y hablá.
 
 ## Límites conocidos
 
-- Plan gratis de Groq: ~2.000 dictados por día (la limpieza con IA, 1.000; si se agota, pega el texto sin pulir).
+- Plan gratis de Groq: 100 dictados por día, que se recuperan de a poco (uno cada ~14 min). Si se agota la limpieza
+  con IA, pega el texto sin pulir. El cupo que queda se anota en `%APPDATA%\Dictado\groq_limites.json`.
 - No pega en programas abiertos como administrador (Windows lo bloquea).
 - Si tenías una imagen copiada, se pierde al dictar (el portapapeles se restaura solo si era texto).
 - Sin internet no transcribe. Alternativa: Win + H, el dictado de Windows.

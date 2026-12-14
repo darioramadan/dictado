@@ -3,7 +3,7 @@
 Se guardan en %APPDATA%\\Dictado\\config.json (junto con historial.json). La ventana escribe el archivo y la app lo
 relee sola en ~1 s: no hace falta reiniciar nada.
 """
-import ctypes, json, os, subprocess, sys, time
+import ctypes, json, os, re, subprocess, sys, time
 from ctypes import wintypes as wt
 
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -11,7 +11,8 @@ DATOS = os.path.join(os.environ.get('APPDATA') or DIR, 'Dictado')
 ARCHIVO = os.path.join(DATOS, 'config.json')
 HISTORIAL = os.path.join(DATOS, 'historial.json')
 ICONO = os.path.join(DIR, 'dictado.ico')
-CLAVE = os.path.join(DATOS, 'groq.env')  # clave de Groq de esta compu: nunca dentro de la carpeta del código
+CLAVE = os.path.join(DATOS, 'groq.env')
+LIMITES = os.path.join(DATOS, 'groq_limites.json')  # cupo de Groq según la última respuesta (lo lee Uso IA)  # clave de Groq de esta compu: nunca dentro de la carpeta del código
 PROGRAMAS = os.path.join(os.environ.get('APPDATA', ''), r'Microsoft\Windows\Start Menu\Programs')
 ACCESO_INICIO = os.path.join(PROGRAMAS, 'Startup', 'Dictado.lnk')   # arranca con Windows (con --inicio)
 ACCESO_MENU = os.path.join(PROGRAMAS, 'Dictado.lnk')                # menú Inicio: abre la ventana
@@ -191,6 +192,39 @@ def guardar_clave(valor):
     os.makedirs(DATOS, exist_ok=True)
     with open(CLAVE, 'w', encoding='utf-8') as f:
         f.write('GROQ_API_KEY=' + valor.strip() + '\n')
+
+
+def _segundos(texto):
+    """'1h26m24s' / '7.66s' / '600ms' -> segundos."""
+    total = 0.0
+    for n, u in re.findall(r'(\d+(?:\.\d+)?)(ms|h|m|s)', texto or ''):
+        total += float(n) * {'h': 3600, 'm': 60, 's': 1, 'ms': 0.001}[u]
+    return total
+
+
+def guardar_limites(nombre, cabeceras):
+    """Anota el cupo diario de pedidos que informa Groq en cada respuesta (x-ratelimit-*-requests).
+    nombre: 'transcripcion' o 'limpieza'. Nunca rompe el dictado."""
+    try:
+        limite = int(cabeceras.get('x-ratelimit-limit-requests'))
+        quedan = int(cabeceras.get('x-ratelimit-remaining-requests'))
+    except (TypeError, ValueError):
+        return
+    try:
+        with open(LIMITES, encoding='utf-8') as f:
+            datos = json.load(f)
+    except (OSError, ValueError):
+        datos = {}
+    datos[nombre] = {'limite': limite, 'quedan': quedan, 't': time.time(),
+                     'reinicio_s': _segundos(cabeceras.get('x-ratelimit-reset-requests'))}
+    try:
+        os.makedirs(DATOS, exist_ok=True)
+        tmp = LIMITES + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(datos, f, indent=1)
+        os.replace(tmp, LIMITES)
+    except OSError:
+        pass
 
 
 # --- Historial ----------------------------------------------------------------------

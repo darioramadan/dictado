@@ -210,9 +210,13 @@ def clave():
 def groq(ruta, body, ctype):
     req = urllib.request.Request(API + ruta, body, {
         'Authorization': 'Bearer ' + clave(), 'Content-Type': ctype, 'User-Agent': 'dictado/1.0'})
+    nombre = 'transcripcion' if ruta.startswith('audio') else 'limpieza'
     try:
-        return urllib.request.urlopen(req, timeout=30).read()
+        with urllib.request.urlopen(req, timeout=30) as r:
+            config.guardar_limites(nombre, r.headers)  # para medir el cupo diario (Uso IA lo muestra)
+            return r.read()
     except urllib.error.HTTPError as e:
+        config.guardar_limites(nombre, e.headers)
         raise RuntimeError(f'{ruta} HTTP {e.code}: {e.read()[:300]!r}') from None
 
 

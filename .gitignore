@@ -1,0 +1,11 @@
+# Datos de cada compu: nunca al repo
+*.env
+.env*
+groq.env
+config.json
+historial.json
+*.log
+*.lnk
+dictado.ico
+__pycache__/
+*.pyc
